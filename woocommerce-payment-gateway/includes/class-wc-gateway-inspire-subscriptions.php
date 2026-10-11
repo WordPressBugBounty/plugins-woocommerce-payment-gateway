@@ -22,7 +22,6 @@ class WC_Gateway_Inspire_Subscriptions extends WC_Gateway_Inspire {
 			add_action( 'woocommerce_scheduled_subscription_payment_' . $this->id, array( $this, 'scheduled_subscription_payment' ), 10, 2 );
 
 		}
-
 	}
 
 	/**
@@ -88,15 +87,15 @@ class WC_Gateway_Inspire_Subscriptions extends WC_Gateway_Inspire {
 				'ccnumber'  => $this->get_post( 'ccnum' ),
 				'cvv'       => $this->get_post( 'cvv' ),
 				'ccexp'     => $expmonth . $expyear,
-				'firstname' => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->billing_first_name : $order->get_billing_first_name(),
-				'lastname'  => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->billing_last_name : $order->get_billing_last_name(),
-				'address1'  => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->billing_address_1 : $order->get_billing_address_1(),
-				'city'      => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->billing_city : $order->get_billing_city(),
-				'state'     => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->billing_state : $order->get_billing_state(),
-				'zip'       => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->billing_postcode : $order->get_billing_postcode(),
-				'country'   => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->billing_country : $order->get_billing_country(),
-				'phone'     => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->billing_phone : $order->get_billing_phone(),
-				'email'     => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->billing_email : $order->get_billing_email(),
+				'firstname' => $order->get_billing_first_name(),
+				'lastname'  => $order->get_billing_last_name(),
+				'address1'  => $order->get_billing_address_1(),
+				'city'      => $order->get_billing_city(),
+				'state'     => $order->get_billing_state(),
+				'zip'       => $order->get_billing_postcode(),
+				'country'   => $order->get_billing_country(),
+				'phone'     => $order->get_billing_phone(),
+				'email'     => $order->get_billing_email(),
 			);
 
 			$base_request['customer_vault'] = 'add_customer';
@@ -117,11 +116,11 @@ class WC_Gateway_Inspire_Subscriptions extends WC_Gateway_Inspire {
 		$transaction_details = array(
 			'username'  => $this->username,
 			'password'  => $this->password,
-			'amount'    => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->order_total : $order->get_total(),
+			'amount'    => $order->get_total(),
 			'type'      => $this->salemethod,
 			'payment'   => 'creditcard',
 			'orderid'   => $order->get_order_number(),
-			'ipaddress' => $_SERVER['REMOTE_ADDR'],
+			'ipaddress' => isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '',
 		);
 
 		// Send request and get response from server
@@ -131,7 +130,7 @@ class WC_Gateway_Inspire_Subscriptions extends WC_Gateway_Inspire {
 		if ( 1 == $response['response'] ) {
 
 			// Success
-			$order->add_order_note( __( 'Inspire Commerce payment completed. Transaction ID: ', 'woocommerce-gateway-inspire' ) . $response['transactionid'] );
+			$order->add_order_note( __( 'Inspire Commerce payment completed. Transaction ID: ', 'woocommerce-payment-gateway' ) . $response['transactionid'] );
 			$order->payment_complete();
 
 			// Store the payment method number/customer vault ID translation table in the user's metadata
@@ -146,7 +145,7 @@ class WC_Gateway_Inspire_Subscriptions extends WC_Gateway_Inspire {
 				$customer_vault_ids[] = $new_customer_vault_id;
 			}
 
-			if ( ! empty( $customer_vault_ids ) ) {				
+			if ( ! empty( $customer_vault_ids ) ) {             
 				update_user_meta( $user->ID, 'customer_vault_ids', $customer_vault_ids );
 			}
 
@@ -158,14 +157,9 @@ class WC_Gateway_Inspire_Subscriptions extends WC_Gateway_Inspire {
 			}
 
 			// Store payment method number for future subscription payments
-			if ( version_compare( WC_VERSION, '3.0.0', '<' ) ) {
-				update_post_meta( $order->id, 'payment_method_number', $vault_id_index );
-				update_post_meta( $order->id, 'transactionid', $response['transactionid'] );
-			} else {
-				$order->update_meta_data( 'payment_method_number', $vault_id_index );
-				$order->update_meta_data( 'transactionid', $response['transactionid'] );
-				$order->save();
-			}
+			$order->update_meta_data( 'payment_method_number', $vault_id_index );
+			$order->update_meta_data( 'transactionid', $response['transactionid'] );
+			$order->save();
 
 			// Return thank you redirect
 			return array(
@@ -176,25 +170,24 @@ class WC_Gateway_Inspire_Subscriptions extends WC_Gateway_Inspire {
 		} elseif ( 2 == $response['response'] ) {
 
 			// Decline
-			$order->add_order_note( __( 'Inspire Commerce payment failed. Payment declined.', 'woocommerce-gateway-inspire' ) );
-			wc_add_notice( __( 'Sorry, the transaction was declined.', 'woocommerce-gateway-inspire' ), $notice_type = 'error' );
+			$order->add_order_note( __( 'Inspire Commerce payment failed. Payment declined.', 'woocommerce-payment-gateway' ) );
+			wc_add_notice( __( 'Sorry, the transaction was declined.', 'woocommerce-payment-gateway' ), $notice_type = 'error' );
 
 		} elseif ( 3 == $response['response'] ) {
 
 			// Other transaction error
-			$order->add_order_note( __( 'Inspire Commerce payment failed. Error: ', 'woocommerce-gateway-inspire' ) . $response['responsetext'] );
-			wc_add_notice( __( 'Sorry, there was an error: ', 'woocommerce-gateway-inspire' ) . $response['responsetext'], $notice_type = 'error' );
+			$order->add_order_note( __( 'Inspire Commerce payment failed. Error: ', 'woocommerce-payment-gateway' ) . $response['responsetext'] );
+			wc_add_notice( __( 'Sorry, there was an error: ', 'woocommerce-payment-gateway' ) . $response['responsetext'], $notice_type = 'error' );
 
 		} else {
 
 			// No response or unexpected response
-			$order->add_order_note( __( "Inspire Commerce payment failed. Couldn't connect to gateway server.", 'woocommerce-gateway-inspire' ) );
-			wc_add_notice( __( 'No response from payment gateway server. Try again later or contact the site administrator.', 'woocommerce-gateway-inspire' ), $notice_type = 'error' );
+			$order->add_order_note( __( "Inspire Commerce payment failed. Couldn't connect to gateway server.", 'woocommerce-payment-gateway' ) );
+			wc_add_notice( __( 'No response from payment gateway server. Try again later or contact the site administrator.', 'woocommerce-payment-gateway' ), $notice_type = 'error' );
 
 		}
 
 		return array();
-
 	}
 
 	/**
@@ -209,7 +202,8 @@ class WC_Gateway_Inspire_Subscriptions extends WC_Gateway_Inspire {
 		$response = $this->process_subscription_payment( $renewal_order, $amount_to_charge );
 
 		if ( is_wp_error( $response ) ) {
-			$renewal_order->update_status( 'failed', sprintf( __( 'Inspire Transaction Failed (%s)', 'woocommerce-gateway-inspire' ), $response->get_error_message() ) );
+			// translators: %s: error message returned by the payment gateway.
+			$renewal_order->update_status( 'failed', sprintf( __( 'Inspire Transaction Failed (%s)', 'woocommerce-payment-gateway' ), $response->get_error_message() ) );
 		}
 	}
 
@@ -223,20 +217,20 @@ class WC_Gateway_Inspire_Subscriptions extends WC_Gateway_Inspire {
 	 */
 	public function process_subscription_payment( $order, $amount = 0 ) {
 		$user     = new WP_User( $order->get_user_id() );
-		$order_id = version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->id : $order->get_id();
+		$order_id = $order->get_id();
 
 		$this->check_payment_method_conversion( $user->user_login, $user->ID );
 		WC_Gateway_Inspire::update_customer_vault_ids_removing_empty_vault_ids( $user->ID );
 
 		$customer_vault_ids    = get_user_meta( $user->ID, 'customer_vault_ids', true );
-		$payment_method_number = get_post_meta( $order_id, 'payment_method_number', true );
+		$payment_method_number = $order->get_meta( 'payment_method_number', true );
 
 		if ( '' == $payment_method_number ) {
-			$subscriptions         = wcs_get_subscriptions_for_renewal_order( $order );
-			$subscription          = array_pop( $subscriptions );
-			$parent_order_id       = $subscription->get_parent_id();
+			$subscriptions = wcs_get_subscriptions_for_renewal_order( $order );
+			$subscription  = array_pop( $subscriptions );
+			$parent_order  = $subscription ? $subscription->get_parent() : false;
 
-			$payment_method_number = get_post_meta( $parent_order_id, 'payment_method_number', true );
+			$payment_method_number = $parent_order ? $parent_order->get_meta( 'payment_method_number', true ) : '';
 		}
 
 		if ( '' == $payment_method_number ) {
@@ -251,6 +245,11 @@ class WC_Gateway_Inspire_Subscriptions extends WC_Gateway_Inspire {
 			'billing_method' => 'recurring',
 		);
 
+		if ( ! is_array( $customer_vault_ids ) || empty( $customer_vault_ids[ $payment_method_number ] ) ) {
+			$order->update_status( 'failed', __( 'Inspire Commerce scheduled subscription payment failed. No saved card is set for this subscription.', 'woocommerce-payment-gateway' ) );
+			return;
+		}
+
 		$id = $customer_vault_ids[ $payment_method_number ];
 		if ( substr( $id, 0, 1 ) !== '_' ) {
 			$inspire_request['customer_vault_id'] = $id;
@@ -264,24 +263,21 @@ class WC_Gateway_Inspire_Subscriptions extends WC_Gateway_Inspire {
 
 		if ( 1 == $response['response'] ) {
 			// Success
-			$order->add_order_note( __( 'Inspire Commerce scheduled subscription payment completed. Transaction ID: ', 'woocommerce-gateway-inspire' ) . $response['transactionid'] );
-			WC_Subscriptions_Manager::process_subscription_payments_on_order( $order_id );
+			$order->add_order_note( __( 'Inspire Commerce scheduled subscription payment completed. Transaction ID: ', 'woocommerce-payment-gateway' ) . $response['transactionid'] );
 			$order->payment_complete();
 
 		} elseif ( 2 == $response['response'] ) {
 			// Decline
-			$order->add_order_note( __( 'Inspire Commerce scheduled subscription payment failed. Payment declined.', 'woocommerce-gateway-inspire' ) );
-			WC_Subscriptions_Manager::process_subscription_payment_failure_on_order( $order_id );
+			$order->update_status( 'failed', __( 'Inspire Commerce scheduled subscription payment failed. Payment declined.', 'woocommerce-payment-gateway' ) );
 
 		} elseif ( 3 == $response['response'] ) {
 			// Other transaction error
-			$order->add_order_note( __( 'Inspire Commerce scheduled subscription payment failed. Error: ', 'woocommerce-gateway-inspire' ) . $response['responsetext'] );
-			WC_Subscriptions_Manager::process_subscription_payment_failure_on_order( $order_id );
+			$order->update_status( 'failed', __( 'Inspire Commerce scheduled subscription payment failed. Error: ', 'woocommerce-payment-gateway' ) . $response['responsetext'] );
 
 		} else {
 			// No response or unexpected response
-			$order->add_order_note( __( 'Inspire Commerce scheduled subscription payment failed. Couldn\'t connect to gateway server.', 'woocommerce-gateway-inspire' ) );
+			$order->update_status( 'failed', __( 'Inspire Commerce scheduled subscription payment failed. Couldn\'t connect to gateway server.', 'woocommerce-payment-gateway' ) );
 
 		}
-	}	
+	}   
 }

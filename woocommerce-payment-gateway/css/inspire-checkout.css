@@ -1,0 +1,95 @@
+#payment #wc-inspire-cc-form {
+	border: 0;
+	margin: 1em 0 0;
+	padding: 0;
+	min-width: 0;
+	font-size: inherit;
+}
+
+#wc-inspire-cc-form .form-row {
+	padding: 0;
+	margin: 0 0 1em;
+}
+
+#wc-inspire-cc-form label {
+	display: block;
+	width: auto;
+	margin: 0 0 0.25em;
+	padding: 0;
+	border: 0;
+	background: none;
+}
+
+#wc-inspire-cc-form .inspire-choice {
+	margin-bottom: 0.5em;
+}
+
+#wc-inspire-cc-form #inspire-stored-info {
+	margin: 0 0 0.5em 1.5em;
+}
+
+#wc-inspire-cc-form #inspire-new-info {
+	margin-top: 1em;
+}
+
+#payment #wc-inspire-cc-form .input-text,
+#payment #wc-inspire-cc-form select {
+	display: block;
+	width: 100%;
+	max-width: 100%;
+	box-sizing: border-box;
+	margin: 0;
+	font-family: inherit;
+	font-size: inherit;
+}
+
+#payment #wc-inspire-cc-form select {
+	min-height: 2.5em;
+	padding: 0.5em;
+}
+
+#payment #wc-inspire-cc-form #cvv {
+	width: 100% !important;
+}
+
+#wc-inspire-cc-form .inspire-expiry {
+	display: flex;
+	gap: 0.5em;
+}
+
+#wc-inspire-cc-form .inspire-expiry select {
+	flex: 1 1 0;
+	min-width: 0;
+}
+
+#payment #wc-inspire-cc-form .help {
+	display: block;
+	float: none;
+	width: auto;
+	margin-top: 0.25em;
+	font-size: 0.875em;
+	line-height: 1.4;
+	opacity: 0.75;
+}
+
+#wc-inspire-cc-form .inspire-choice label,
+#wc-inspire-cc-form .woocommerce-form__label-for-checkbox {
+	display: flex;
+	align-items: center;
+	gap: 0.5em;
+	margin: 0;
+	cursor: pointer;
+}
+
+#wc-inspire-cc-form .inspire-choice input,
+#wc-inspire-cc-form .woocommerce-form__label-for-checkbox input {
+	margin: 0;
+}
+
+@media (max-width: 480px) {
+	#wc-inspire-cc-form .form-row-first,
+	#wc-inspire-cc-form .form-row-last {
+		float: none;
+		width: 100%;
+	}
+}

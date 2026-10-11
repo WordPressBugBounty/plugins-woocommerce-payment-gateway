@@ -26,6 +26,12 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 	/** @var  string save debug information */
 	var $debug;
 
+	/** @var array accepted card types */
+	var $cardtypes;
+
+	/** @var string allow customers to save billing information */
+	var $saveinfo;
+
 	/**
 	 * Constructor
 	 */
@@ -65,7 +71,6 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 		add_action( 'woocommerce_receipt_inspire', array( $this, 'receipt_page' ) );
 		add_action( 'woocommerce_update_options_payment_gateways', array( $this, 'process_admin_options' ) );
 		add_action( 'woocommerce_update_options_payment_gateways_' . $this->id, array( $this, 'process_admin_options' ) );
-
 	}
 
 	/**
@@ -79,11 +84,11 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 	public function process_refund( $order_id, $amount = null, $reason = '' ) {
 
 		$order          = wc_get_order( $order_id );
-		$transaction_id = get_post_meta( $order_id, 'transactionid', true );
+		$transaction_id = $order ? $order->get_meta( 'transactionid', true ) : '';
 
-		if ( ! $transaction_id ) {
+		if ( $order && ! $transaction_id ) {
 
-			$order_id = version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->id : $order->get_id();
+			$order_id = $order->get_id();
 			// pre 2.0.0 order, so get transaction id from the order notes
 			$args = array(
 				'post_id' => $order_id,
@@ -116,7 +121,7 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 			'password'      => $this->password,
 			'type'          => 'refund',
 			'transactionid' => $transaction_id,
-			'ipaddress'     => $_SERVER['REMOTE_ADDR'],
+			'ipaddress'     => isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '',
 		);
 
 		if ( ! is_null( $amount ) ) {
@@ -129,11 +134,11 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 		// Check response
 		if ( 1 == $response['response'] ) {
 			// Success
-			$order->add_order_note( __( 'Inspire Commerce refund completed. Refund Transaction ID: ', 'woocommerce-gateway-inspire' ) . $response['transactionid'] );
+			$order->add_order_note( __( 'Inspire Commerce refund completed. Refund Transaction ID: ', 'woocommerce-payment-gateway' ) . $response['transactionid'] );
 			return true;
 		} else {
 			// Failure
-			$order->add_order_note( __( 'Inspire Commerce refund error. Response data: ', 'woocommerce-gateway-inspire' ) . http_build_query( $response ) );
+			$order->add_order_note( __( 'Inspire Commerce refund error. Response data: ', 'woocommerce-payment-gateway' ) . http_build_query( $response ) );
 			return false;
 		}
 	}
@@ -145,7 +150,9 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 	function inspire_commerce_ssl_check() {
 		if ( 'no' == get_option( 'woocommerce_force_ssl_checkout' ) && 'yes' == $this->enabled ) {
 			$admin_url = admin_url( 'admin.php?page=wc-settings&tab=checkout' );
-			echo '<div class="error"><p>' . sprintf( __( 'Inspire Commerce is enabled and the <a href="%s">force SSL option</a> is disabled; your checkout is not secure! Please enable SSL and ensure your server has a valid SSL certificate.', 'woocommerce-gateway-inspire' ), $admin_url ) . '</p></div>';
+			// translators: %s: URL to the WooCommerce checkout settings page.
+			$message = sprintf( __( 'Inspire Commerce is enabled and the <a href="%s">force SSL option</a> is disabled; your checkout is not secure! Please enable SSL and ensure your server has a valid SSL certificate.', 'woocommerce-payment-gateway' ), esc_url( $admin_url ) );
+			echo '<div class="error"><p>' . wp_kses_post( $message ) . '</p></div>';
 		}
 	}
 
@@ -156,40 +163,40 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 
 		$this->form_fields = array(
 			'enabled'     => array(
-				'title'       => __( 'Enable/Disable', 'woocommerce-gateway-inspire' ),
-				'label'       => __( 'Enable Inspire Commerce', 'woocommerce-gateway-inspire' ),
+				'title'       => __( 'Enable/Disable', 'woocommerce-payment-gateway' ),
+				'label'       => __( 'Enable Inspire Commerce', 'woocommerce-payment-gateway' ),
 				'type'        => 'checkbox',
 				'description' => '',
 				'default'     => 'no',
 			),
 			'title'       => array(
-				'title'       => __( 'Title', 'woocommerce-gateway-inspire' ),
+				'title'       => __( 'Title', 'woocommerce-payment-gateway' ),
 				'type'        => 'text',
-				'description' => __( 'This controls the title which the user sees during checkout.', 'woocommerce-gateway-inspire' ),
-				'default'     => __( 'Credit Card (Inspire Commerce)', 'woocommerce-gateway-inspire' ),
+				'description' => __( 'This controls the title which the user sees during checkout.', 'woocommerce-payment-gateway' ),
+				'default'     => __( 'Credit Card (Inspire Commerce)', 'woocommerce-payment-gateway' ),
 			),
 			'description' => array(
-				'title'       => __( 'Description', 'woocommerce-gateway-inspire' ),
+				'title'       => __( 'Description', 'woocommerce-payment-gateway' ),
 				'type'        => 'textarea',
-				'description' => __( 'This controls the description which the user sees during checkout.', 'woocommerce-gateway-inspire' ),
+				'description' => __( 'This controls the description which the user sees during checkout.', 'woocommerce-payment-gateway' ),
 				'default'     => 'Pay with your credit card via Inspire Commerce.',
 			),
 			'username'    => array(
-				'title'       => __( 'Username', 'woocommerce-gateway-inspire' ),
+				'title'       => __( 'Username', 'woocommerce-payment-gateway' ),
 				'type'        => 'text',
-				'description' => __( 'This is the API username generated within the Inspire Commerce gateway.', 'woocommerce-gateway-inspire' ),
+				'description' => __( 'This is the API username generated within the Inspire Commerce gateway.', 'woocommerce-payment-gateway' ),
 				'default'     => '',
 			),
 			'password'    => array(
-				'title'       => __( 'Password', 'woocommerce-gateway-inspire' ),
+				'title'       => __( 'Password', 'woocommerce-payment-gateway' ),
 				'type'        => 'text',
-				'description' => __( 'This is the API user password generated within the Inspire Commerce gateway.', 'woocommerce-gateway-inspire' ),
+				'description' => __( 'This is the API user password generated within the Inspire Commerce gateway.', 'woocommerce-payment-gateway' ),
 				'default'     => '',
 			),
 			'salemethod'  => array(
-				'title'       => __( 'Sale Method', 'woocommerce-gateway-inspire' ),
+				'title'       => __( 'Sale Method', 'woocommerce-payment-gateway' ),
 				'type'        => 'select',
-				'description' => __( 'Select which sale method to use. Authorize Only will authorize the customers card for the purchase amount only.  Authorize &amp; Capture will authorize the customer\'s card and collect funds.', 'woocommerce-gateway-inspire' ),
+				'description' => __( 'Select which sale method to use. Authorize Only will authorize the customers card for the purchase amount only.  Authorize &amp; Capture will authorize the customer\'s card and collect funds.', 'woocommerce-payment-gateway' ),
 				'options'     => array(
 					'sale' => 'Authorize &amp; Capture',
 					'auth' => 'Authorize Only',
@@ -197,10 +204,10 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 				'default'     => 'Authorize &amp; Capture',
 			),
 			'cardtypes'   => array(
-				'title'       => __( 'Accepted Cards', 'woocommerce-gateway-inspire' ),
+				'title'       => __( 'Accepted Cards', 'woocommerce-payment-gateway' ),
 				'type'        => 'multiselect',
 				'class'       => 'wc-enhanced-select',
-				'description' => __( 'Select which card types to accept.', 'woocommerce-gateway-inspire' ),
+				'description' => __( 'Select which card types to accept.', 'woocommerce-payment-gateway' ),
 				'default'     => 'all',
 				'options'     => array(
 					'MasterCard'       => 'MasterCard',
@@ -210,24 +217,24 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 				),
 			),
 			'cvv'         => array(
-				'title'       => __( 'CVV', 'woocommerce-gateway-inspire' ),
+				'title'       => __( 'CVV', 'woocommerce-payment-gateway' ),
 				'type'        => 'checkbox',
-				'label'       => __( 'Require customer to enter credit card CVV code', 'woocommerce-gateway-inspire' ),
-				'description' => __( ' ', 'woocommerce-gateway-inspire' ),
+				'label'       => __( 'Require customer to enter credit card CVV code', 'woocommerce-payment-gateway' ),
+				'description' => '',
 				'default'     => 'yes',
 			),
 			'saveinfo'    => array(
-				'title'       => __( 'Billing Information Storage', 'woocommerce-gateway-inspire' ),
+				'title'       => __( 'Billing Information Storage', 'woocommerce-payment-gateway' ),
 				'type'        => 'checkbox',
-				'label'       => __( 'Allow customers to save billing information for future use (requires Inspire Commerce Customer Vault)', 'woocommerce-gateway-inspire' ),
-				'description' => __( ' ', 'woocommerce-gateway-inspire' ),
+				'label'       => __( 'Allow customers to save billing information for future use (requires Inspire Commerce Customer Vault)', 'woocommerce-payment-gateway' ),
+				'description' => '',
 				'default'     => 'no',
 			),
 			'debug'       => array(
-				'title'       => __( 'Debug', 'woocommerce-gateway-inspire' ),
+				'title'       => __( 'Debug', 'woocommerce-payment-gateway' ),
 				'type'        => 'checkbox',
-				'label'       => __( 'Write information to a debug log.', 'woocommerce-gateway-inspire' ),
-				'description' => __( 'The log will be available via WooCommerce > System Status on the Logs tab with a name starting with \'inspire\'', 'woocommerce-gateway-inspire' ),
+				'label'       => __( 'Write information to a debug log.', 'woocommerce-payment-gateway' ),
+				'description' => __( 'The log will be available via WooCommerce > System Status on the Logs tab with a name starting with \'inspire\'', 'woocommerce-payment-gateway' ),
 				'default'     => 'no',
 			),
 
@@ -239,9 +246,9 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 	 * UI - Admin Panel Options
 	 */
 	function admin_options() {
-	?>
-		<h3><?php _e( 'Inspire Commerce', 'woocommerce-gateway-inspire' ); ?></h3>
-		<p><?php _e( 'The Inspire Commerce Gateway is simple and powerful.  The plugin works by adding credit card fields on the checkout page, and then sending the details to Inspire Commerce for verification.  <a href="http://www.inspirecommerce.com/woocommerce/">Click here to get paid like the pros</a>.', 'woocommerce-gateway-inspire' ); ?></p>
+		?>
+		<h3><?php esc_html_e( 'Inspire Commerce', 'woocommerce-payment-gateway' ); ?></h3>
+		<p><?php echo wp_kses_post( __( 'The Inspire Commerce Gateway is simple and powerful.  The plugin works by adding credit card fields on the checkout page, and then sending the details to Inspire Commerce for verification.  <a href="http://www.inspirecommerce.com/woocommerce/">Click here to get paid like the pros</a>.', 'woocommerce-payment-gateway' ) ); ?></p>
 		<table class="form-table">
 			<?php $this->generate_settings_html(); ?>
 		</table>
@@ -254,123 +261,100 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 	function payment_fields() {
 		// Description of payment method from settings
 		if ( $this->description ) {
-		?>
-			<p><?php echo $this->description; ?></p>
-		<?php } ?>
-		<fieldset  style="padding-left: 40px;">
-			<?php
-			$user = wp_get_current_user();
-			self::update_customer_vault_ids_removing_empty_vault_ids( $user->ID );
-			$this->check_payment_method_conversion( $user->user_login, $user->ID );
-			if ( $this->user_has_stored_data( $user->ID ) ) {
 			?>
-				<fieldset>
-					<input type="radio" name="inspire-use-stored-payment-info" id="inspire-use-stored-payment-info-yes" value="yes" checked="checked" onclick="document.getElementById('inspire-new-info').style.display='none'; document.getElementById('inspire-stored-info').style.display='block'"; /><label for="inspire-use-stored-payment-info-yes" style="display: inline;"><?php _e( 'Use a stored credit card', 'woocommerce-gateway-inspire' ); ?></label>
-					<div id="inspire-stored-info" style="padding: 10px 0 0 40px; clear: both;">
-						<?php
-						$i      = 0;
-						$method = $this->get_payment_method( $i );
-						while ( null != $method ) {
-							?>
-							<p>
-								<input type="radio" name="inspire-payment-method" id="<?php echo $i; ?>" value="<?php echo $i; ?>" 
-									<?php
-									if ( 0 == $i ) {
-										echo 'checked';
-									}
-									?>
-									/>
-								&nbsp;
-								<?php echo $method->cc_number; ?> (
-								<?php
-								$exp = $method->cc_exp;
-								echo substr( $exp, 0, 2 ) . '/' . substr( $exp, -2 );
-								?>
-								)
-								<br />
-							</p>
-							<?php
-							$method = $this->get_payment_method( ++$i );
-						}
-						?>
-				</fieldset>
-				<fieldset>
-					<p>
-						<input type="radio" name="inspire-use-stored-payment-info" id="inspire-use-stored-payment-info-no" value="no" onclick="document.getElementById('inspire-stored-info').style.display='none'; document.getElementById('inspire-new-info').style.display='block'"; />
-						<label for="inspire-use-stored-payment-info-no"  style="display: inline;"><?php _e( 'Use a new payment method', 'woocommerce-gateway-inspire' ); ?></label>
-					</p>
-					<div id="inspire-new-info" style="display:none">
-				</fieldset>
-			<?php } else { ?>
-			<fieldset>
-				<!-- Show input boxes for new data -->
-				<div id="inspire-new-info">
-					<?php } ?>
-					<!-- Credit card number -->
-					<p class="form-row form-row-first">
-						<label for="ccnum"><?php echo __( 'Credit Card number', 'woocommerce-gateway-inspire' ); ?> <span class="required">*</span></label>
-						<input type="text" class="input-text" id="ccnum" name="ccnum" maxlength="16" />
-					</p>
-					<!-- Credit card type -->
-					<p class="form-row form-row-last">
-						<label for="cardtype"><?php echo __( 'Card type', 'woocommerce-gateway-inspire' ); ?> <span class="required">*</span></label>
-						<select name="cardtype" id="cardtype" class="woocommerce-select">
-							<?php foreach ( (array) $this->cardtypes as $type ) { ?>
-								<option value="<?php echo $type; ?>"><?php echo $type; ?></option>
-							<?php } ?>
-						</select>
-					</p>
-					<div class="clear"></div>
-					<!-- Credit card expiration -->
-					<p class="form-row form-row-first">
-						<label for="expmonth"><?php echo __( 'Expiration date', 'woocommerce-gateway-inspire' ); ?> <span class="required">*</span></label>
-						<select name="expmonth" id="expmonth" class="woocommerce-select woocommerce-cc-month">
-							<option value=""><?php _e( 'Month', 'woocommerce-gateway-inspire' ); ?></option>
-														<?php
-														$months = array();
-														for ( $i = 1; $i <= 12; $i ++ ) {
-															$timestamp                         = mktime( 0, 0, 0, $i, 1 );
-															$months[ date( 'n', $timestamp ) ] = date( 'F', $timestamp );
-														}
-														foreach ( $months as $num => $name ) {
-															printf( '<option value="%u">%s</option>', $num, $name );
-														}
-							?>
-						</select>
-						<select name="expyear" id="expyear" class="woocommerce-select woocommerce-cc-year">
-							<option value=""><?php _e( 'Year', 'woocommerce-gateway-inspire' ); ?></option>
-														<?php
-														$years = array();
-														for ( $i = date( 'y' ); $i <= date( 'y' ) + 15; $i ++ ) {
-															printf( '<option value="20%u">20%u</option>', $i, $i );
-														}
-							?>
-						</select>
-					</p>
+			<p><?php echo wp_kses_post( $this->description ); ?></p>
+		<?php } ?>
+		<?php
+		$user = wp_get_current_user();
+		self::update_customer_vault_ids_removing_empty_vault_ids( $user->ID );
+		$this->check_payment_method_conversion( $user->user_login, $user->ID );
+		$has_stored = $this->user_has_stored_data( $user->ID );
+		?>
+		<fieldset id="wc-inspire-cc-form" class="wc-credit-card-form wc-payment-form">
+			<?php if ( $has_stored ) { ?>
+				<p class="form-row form-row-wide inspire-choice">
+					<label>
+						<input type="radio" class="input-radio" name="inspire-use-stored-payment-info" id="inspire-use-stored-payment-info-yes" value="yes" checked="checked" onclick="document.getElementById('inspire-new-info').style.display='none'; document.getElementById('inspire-stored-info').style.display='block';" />
+						<span><?php esc_html_e( 'Use a stored credit card', 'woocommerce-payment-gateway' ); ?></span>
+					</label>
+				</p>
+				<div id="inspire-stored-info">
 					<?php
-
-					// Credit card security code
-					if ( 'yes' == $this->cvv ) {
-					?>
-						<p class="form-row form-row-last">
-						<label for="cvv"><?php _e( 'Card security code', 'woocommerce-gateway-inspire' ); ?> <span class="required">*</span></label>
-						<input oninput="validate_cvv(this.value)" type="text" class="input-text" id="cvv" name="cvv" maxlength="4" style="width:45px" />
-						<span class="help"><?php _e( '3 or 4 digits usually found on the signature strip.', 'woocommerce-gateway-inspire' ); ?></span>
+					$i      = 0;
+					$method = $this->get_payment_method( $i );
+					while ( null != $method ) {
+						$exp = $method->cc_exp;
+						?>
+						<p class="form-row form-row-wide inspire-choice">
+							<label>
+								<input type="radio" class="input-radio" name="inspire-payment-method" id="inspire-payment-method-<?php echo esc_attr( $i ); ?>" value="<?php echo esc_attr( $i ); ?>" <?php checked( 0, $i ); ?> />
+								<span><?php echo esc_html( $method->cc_number . ' (' . substr( $exp, 0, 2 ) . '/' . substr( $exp, -2 ) . ')' ); ?></span>
+							</label>
 						</p>
 						<?php
+						$method = $this->get_payment_method( ++$i );
 					}
-
-					// Option to store credit card data
-					if ( 'yes' == $this->saveinfo && ! ( class_exists( 'WC_Subscriptions_Cart' ) && WC_Subscriptions_Cart::cart_contains_subscription() ) ) {
 					?>
-						<div style="clear: both;"></div>
-						<p>
-							<label for="saveinfo"><?php _e( 'Save this billing method?', 'woocommerce-gateway-inspire' ); ?></label>
-							<input type="checkbox" class="input-checkbox" id="saveinfo" name="saveinfo" />
-							<span class="help"><?php _e( 'Select to store your billing information for future use.', 'woocommerce-gateway-inspire' ); ?></span>
-						</p>
-					<?php } ?>
-			</fieldset>
+				</div>
+				<p class="form-row form-row-wide inspire-choice">
+					<label>
+						<input type="radio" class="input-radio" name="inspire-use-stored-payment-info" id="inspire-use-stored-payment-info-no" value="no" onclick="document.getElementById('inspire-stored-info').style.display='none'; document.getElementById('inspire-new-info').style.display='block';" />
+						<span><?php esc_html_e( 'Use a new payment method', 'woocommerce-payment-gateway' ); ?></span>
+					</label>
+				</p>
+			<?php } ?>
+			<div id="inspire-new-info"<?php echo $has_stored ? ' style="display:none"' : ''; ?>>
+				<p class="form-row form-row-wide">
+					<label for="ccnum"><?php esc_html_e( 'Credit Card number', 'woocommerce-payment-gateway' ); ?> <span class="required">*</span></label>
+					<input type="text" class="input-text" id="ccnum" name="ccnum" maxlength="16" inputmode="numeric" autocomplete="cc-number" placeholder="&bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull; &bull;&bull;&bull;&bull;" />
+				</p>
+				<p class="form-row form-row-wide">
+					<label for="cardtype"><?php esc_html_e( 'Card type', 'woocommerce-payment-gateway' ); ?> <span class="required">*</span></label>
+					<select name="cardtype" id="cardtype" class="woocommerce-select">
+						<?php foreach ( (array) $this->cardtypes as $type ) { ?>
+							<option value="<?php echo esc_attr( $type ); ?>"><?php echo esc_html( $type ); ?></option>
+						<?php } ?>
+					</select>
+				</p>
+				<p class="form-row <?php echo 'yes' == $this->cvv ? 'form-row-first' : 'form-row-wide'; ?>">
+					<label for="expmonth"><?php esc_html_e( 'Expiration date', 'woocommerce-payment-gateway' ); ?> <span class="required">*</span></label>
+					<span class="inspire-expiry">
+						<select name="expmonth" id="expmonth" class="woocommerce-select woocommerce-cc-month" autocomplete="cc-exp-month">
+							<option value=""><?php esc_html_e( 'Month', 'woocommerce-payment-gateway' ); ?></option>
+							<?php
+							for ( $i = 1; $i <= 12; $i++ ) {
+								printf( '<option value="%u">%s</option>', esc_attr( $i ), esc_html( gmdate( 'F', mktime( 0, 0, 0, $i, 1 ) ) ) );
+							}
+							?>
+						</select>
+						<select name="expyear" id="expyear" class="woocommerce-select woocommerce-cc-year" autocomplete="cc-exp-year">
+							<option value=""><?php esc_html_e( 'Year', 'woocommerce-payment-gateway' ); ?></option>
+							<?php
+							for ( $i = gmdate( 'y' ); $i <= gmdate( 'y' ) + 15; $i++ ) {
+								printf( '<option value="20%u">20%u</option>', esc_attr( $i ), esc_html( $i ) );
+							}
+							?>
+						</select>
+					</span>
+				</p>
+				<?php if ( 'yes' == $this->cvv ) { ?>
+					<p class="form-row form-row-last">
+						<label for="cvv"><?php esc_html_e( 'Card security code', 'woocommerce-payment-gateway' ); ?> <span class="required">*</span></label>
+						<input oninput="validate_cvv(this.value)" type="text" class="input-text" id="cvv" name="cvv" maxlength="4" inputmode="numeric" autocomplete="cc-csc" placeholder="<?php esc_attr_e( 'CVC', 'woocommerce-payment-gateway' ); ?>" />
+						<span class="help"><?php esc_html_e( '3 or 4 digits usually found on the signature strip.', 'woocommerce-payment-gateway' ); ?></span>
+					</p>
+				<?php } ?>
+				<div class="clear"></div>
+				<?php if ( 'yes' == $this->saveinfo && ! ( class_exists( 'WC_Subscriptions_Cart' ) && WC_Subscriptions_Cart::cart_contains_subscription() ) ) { ?>
+					<p class="form-row form-row-wide">
+						<label for="saveinfo" class="woocommerce-form__label woocommerce-form__label-for-checkbox checkbox">
+							<input type="checkbox" class="woocommerce-form__input woocommerce-form__input-checkbox input-checkbox" id="saveinfo" name="saveinfo" />
+							<span><?php esc_html_e( 'Save this billing method?', 'woocommerce-payment-gateway' ); ?></span>
+						</label>
+						<span class="help"><?php esc_html_e( 'Select to store your billing information for future use.', 'woocommerce-payment-gateway' ); ?></span>
+					</p>
+				<?php } ?>
+			</div>
 		</fieldset>
 		<?php
 	}
@@ -418,15 +402,15 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 				'ccnumber'  => $this->get_post( 'ccnum' ),
 				'cvv'       => $this->get_post( 'cvv' ),
 				'ccexp'     => $expmonth . $expyear,
-				'firstname' => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->billing_first_name : $order->get_billing_first_name(),
-				'lastname'  => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->billing_last_name : $order->get_billing_last_name(),
-				'address1'  => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->billing_address_1 : $order->get_billing_address_1(),
-				'city'      => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->billing_city : $order->get_billing_city(),
-				'state'     => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->billing_state : $order->get_billing_state(),
-				'zip'       => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->billing_postcode : $order->get_billing_postcode(),
-				'country'   => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->billing_country : $order->get_billing_country(),
-				'phone'     => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->billing_phone : $order->get_billing_phone(),
-				'email'     => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->billing_email : $order->get_billing_email(),
+				'firstname' => $order->get_billing_first_name(),
+				'lastname'  => $order->get_billing_last_name(),
+				'address1'  => $order->get_billing_address_1(),
+				'city'      => $order->get_billing_city(),
+				'state'     => $order->get_billing_state(),
+				'zip'       => $order->get_billing_postcode(),
+				'country'   => $order->get_billing_country(),
+				'phone'     => $order->get_billing_phone(),
+				'email'     => $order->get_billing_email(),
 			);
 
 			// If "save billing data" box is checked or order is a subscription, also request storage of customer payment information.
@@ -447,11 +431,11 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 		$transaction_details = array(
 			'username'  => $this->username,
 			'password'  => $this->password,
-			'amount'    => version_compare( WC_VERSION, '3.0.0', '<' ) ? $order->order_total : $order->get_total(),
+			'amount'    => $order->get_total(),
 			'type'      => $this->salemethod,
 			'payment'   => 'creditcard',
 			'orderid'   => $order->get_order_number(),
-			'ipaddress' => $_SERVER['REMOTE_ADDR'],
+			'ipaddress' => isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '',
 		);
 
 		// Send request and get response from server
@@ -460,15 +444,11 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 		// Check response
 		if ( 1 == $response['response'] ) {
 			// Success
-			$order->add_order_note( __( 'Inspire Commerce payment completed. Transaction ID: ', 'woocommerce-gateway-inspire' ) . $response['transactionid'] );
+			$order->add_order_note( __( 'Inspire Commerce payment completed. Transaction ID: ', 'woocommerce-payment-gateway' ) . $response['transactionid'] );
 			$order->payment_complete();
 
-			if ( version_compare( WC_VERSION, '3.0.0', '<' ) ) {
-				update_post_meta( $order->id, 'transactionid', $response['transactionid'] );
-			} else {
-				$order->update_meta_data( 'transactionid', $response['transactionid'] );
-				$order->save();
-			}
+			$order->update_meta_data( 'transactionid', $response['transactionid'] );
+			$order->save();
 
 			if ( $this->get_post( 'saveinfo' ) ) {
 
@@ -497,23 +477,22 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 
 		} elseif ( 2 == $response['response'] ) {
 			// Decline
-			$order->add_order_note( __( 'Inspire Commerce payment failed. Payment declined.', 'woocommerce-gateway-inspire' ) );
-			wc_add_notice( __( 'Sorry, the transaction was declined.', 'woocommerce-gateway-inspire' ), $notice_type = 'error' );
+			$order->add_order_note( __( 'Inspire Commerce payment failed. Payment declined.', 'woocommerce-payment-gateway' ) );
+			wc_add_notice( __( 'Sorry, the transaction was declined.', 'woocommerce-payment-gateway' ), $notice_type = 'error' );
 
 		} elseif ( 3 == $response['response'] ) {
 			// Other transaction error
-			$order->add_order_note( __( 'Inspire Commerce payment failed. Error: ', 'woocommerce-gateway-inspire' ) . $response['responsetext'] );
-			wc_add_notice( __( 'Sorry, there was an error: ', 'woocommerce-gateway-inspire' ) . $response['responsetext'], $notice_type = 'error' );
+			$order->add_order_note( __( 'Inspire Commerce payment failed. Error: ', 'woocommerce-payment-gateway' ) . $response['responsetext'] );
+			wc_add_notice( __( 'Sorry, there was an error: ', 'woocommerce-payment-gateway' ) . $response['responsetext'], $notice_type = 'error' );
 
 		} else {
 			// No response or unexpected response
-			$order->add_order_note( __( "Inspire Commerce payment failed. Couldn't connect to gateway server.", 'woocommerce-gateway-inspire' ) );
-			wc_add_notice( __( 'No response from payment gateway server. Try again later or contact the site administrator.', 'woocommerce-gateway-inspire' ), $notice_type = 'error' );
+			$order->add_order_note( __( "Inspire Commerce payment failed. Couldn't connect to gateway server.", 'woocommerce-payment-gateway' ) );
+			wc_add_notice( __( 'No response from payment gateway server. Try again later or contact the site administrator.', 'woocommerce-payment-gateway' ), $notice_type = 'error' );
 
 		}
 
 		return array();
-
 	}
 
 
@@ -528,7 +507,7 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 	function get_payment_method( $payment_method_number ) {
 
 		if ( $payment_method_number < 0 ) {
-			die( 'Invalid payment method: ' . $payment_method_number );
+			die( esc_html( 'Invalid payment method: ' . $payment_method_number ) );
 		}
 
 		$user               = wp_get_current_user();
@@ -552,7 +531,8 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 			$query['ver']               = 2;
 		}
 		$response = wp_remote_post(
-			QUERY_URL, array(
+			WC_INSPIRE_QUERY_URL,
+			array(
 				'body'        => $query,
 				'timeout'     => 45,
 				'redirection' => 5,
@@ -560,7 +540,7 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 				'blocking'    => true,
 				'headers'     => array(),
 				'cookies'     => array(),
-				'ssl_verify'  => false,
+				'ssl_verify'  => true,
 			)
 		);
 
@@ -570,7 +550,7 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 		}
 
 		// Check for empty response, which means method does not exist
-		if ( trim( strip_tags( $response['body'] ) ) == '' ) {
+		if ( trim( wp_strip_all_tags( $response['body'] ) ) == '' ) {
 			return null;
 		}
 
@@ -612,17 +592,19 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 		update_user_meta( $user_id, 'customer_vault_ids', $customer_vault_ids );
 
 		// Update subscriptions to reference the new records
-		if ( class_exists( 'WC_Subscriptions_Manager' ) ) {
+		if ( function_exists( 'wcs_get_users_subscriptions' ) ) {
 			$payment_method_numbers = array_flip( $customer_vault_ids );
-			foreach ( (array) ( WC_Subscriptions_Manager::get_users_subscriptions( $user_id ) ) as $subscription ) {
-				if ( version_compare( WC_VERSION, '3.0.0', '<' ) ) {
-					update_post_meta( $subscription['order_id'], 'payment_method_number', $payment_method_numbers[ '_' . get_post_meta( $subscription['order_id'], 'billing_id', true ) ] );
-					delete_post_meta( $subscription['order_id'], 'billing_id' );
-				} else {
-					$subscription->update_meta_data( 'payment_method_number', $payment_method_numbers[ '_' . get_post_meta( $subscription['order_id'], 'billing_id', true ) ] );
-					$subscription->delete_meta_data( 'billing_id' );
-					$subscription->save();
+			foreach ( wcs_get_users_subscriptions( $user_id ) as $subscription ) {
+				$parent_order = $subscription->get_parent();
+				if ( ! $parent_order ) {
+					continue;
 				}
+				$billing_key = '_' . $parent_order->get_meta( 'billing_id', true );
+				if ( isset( $payment_method_numbers[ $billing_key ] ) ) {
+					$parent_order->update_meta_data( 'payment_method_number', $payment_method_numbers[ $billing_key ] );
+				}
+				$parent_order->delete_meta_data( 'billing_id' );
+				$parent_order->save();
 			}
 		}
 	}
@@ -648,7 +630,8 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 			'ver'               => '2',
 		);
 		$content = wp_remote_post(
-			QUERY_URL, array(
+			WC_INSPIRE_QUERY_URL,
+			array(
 				'body'        => $query,
 				'timeout'     => 45,
 				'redirection' => 5,
@@ -656,16 +639,15 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 				'blocking'    => true,
 				'headers'     => array(),
 				'cookies'     => array(),
-				'ssl_verify'  => false,
+				'ssl_verify'  => true,
 			)
 		);
 
 		
-		if ( is_wp_error( $content ) || trim( strip_tags( $content['body'] ) ) == '' ) {
+		if ( is_wp_error( $content ) || trim( wp_strip_all_tags( $content['body'] ) ) == '' ) {
 			return null;
 		}
 		return simplexml_load_string( $content['body'] )->customer_vault->customer;
-
 	}
 
 	/**
@@ -683,7 +665,7 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 
 		// Check for saving payment info without having or creating an account
 		if ( $this->get_post( 'saveinfo' ) && ! is_user_logged_in() && ! $this->get_post( 'createaccount' ) ) {
-			wc_add_notice( __( 'Sorry, you need to create an account in order for us to save your payment information.', 'woocommerce-gateway-inspire' ), $notice_type = 'error' );
+			wc_add_notice( __( 'Sorry, you need to create an account in order for us to save your payment information.', 'woocommerce-payment-gateway' ), $notice_type = 'error' );
 			return false;
 		}
 
@@ -695,32 +677,32 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 
 		// Check card number
 		if ( empty( $card_number ) || ! ctype_digit( $card_number ) ) {
-			wc_add_notice( __( 'Card number is invalid.', 'woocommerce-gateway-inspire' ), $notice_type = 'error' );
+			wc_add_notice( __( 'Card number is invalid.', 'woocommerce-payment-gateway' ), $notice_type = 'error' );
 			return false;
 		}
 
 		if ( 'yes' == $this->cvv ) {
 			// Check security code
 			if ( ! ctype_digit( $card_csc ) ) {
-				wc_add_notice( __( 'Card security code is invalid (only digits are allowed).', 'woocommerce-gateway-inspire' ), $notice_type = 'error' );
+				wc_add_notice( __( 'Card security code is invalid (only digits are allowed).', 'woocommerce-payment-gateway' ), $notice_type = 'error' );
 				return false;
 			}
 			if ( ( strlen( $card_csc ) != 3 && in_array( $card_type, array( 'Visa', 'MasterCard', 'Discover' ) ) ) || ( 4 != strlen( $card_csc ) && 'American Express' == $card_type ) ) {
-				wc_add_notice( __( 'Card security code is invalid (wrong length).', 'woocommerce-gateway-inspire' ), $notice_type = 'error' );
+				wc_add_notice( __( 'Card security code is invalid (wrong length).', 'woocommerce-payment-gateway' ), $notice_type = 'error' );
 				return false;
 			}
 		}
 
 		// Check expiration data
-		$current_year = date( 'Y' );
+		$current_year = gmdate( 'Y' );
 
 		if ( ! ctype_digit( $card_expiration_month ) || ! ctype_digit( $card_expiration_year ) ||
-			 $card_expiration_month > 12 ||
-			 $card_expiration_month < 1 ||
-			 $card_expiration_year < $current_year ||
-			 $card_expiration_year > $current_year + 20
+			$card_expiration_month > 12 ||
+			$card_expiration_month < 1 ||
+			$card_expiration_year < $current_year ||
+			$card_expiration_year > $current_year + 20
 		) {
-			wc_add_notice( __( 'Card expiration date is invalid', 'woocommerce-gateway-inspire' ), $notice_type = 'error' );
+			wc_add_notice( __( 'Card expiration date is invalid', 'woocommerce-payment-gateway' ), $notice_type = 'error' );
 			return false;
 		}
 
@@ -728,7 +710,6 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 		$card_number = str_replace( array( ' ', '-' ), '', $card_number );
 
 		return true;
-
 	}
 
 	/**
@@ -748,12 +729,13 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 			if ( isset( $request['ccnumber'] ) ) {
 				$request['ccnumber'] = 'xxxx' . substr( $request['ccnumber'], - 4 );
 			}
-			$log->add( 'inspire', 'Request: ' . print_r( $request, true ) );
+			$log->add( 'inspire', 'Request: ' . wp_json_encode( $request ) );
 		}
 
 		// Send request
 		$content = wp_remote_post(
-			GATEWAY_URL, array(
+			WC_INSPIRE_GATEWAY_URL,
+			array(
 				'body'        => $post,
 				'timeout'     => 45,
 				'redirection' => 5,
@@ -761,17 +743,17 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 				'blocking'    => true,
 				'headers'     => array(),
 				'cookies'     => array(),
-				'ssl_verify'  => false,
+				'ssl_verify'  => true,
 			)
 		);
 		if ( 'yes' == $this->debug ) {
 			$log = new WC_Logger();
-			$log->add( 'inspire', 'Response: ' . print_r( $content, true ) );
+			$log->add( 'inspire', 'Response: ' . wp_json_encode( $content ) );
 		}
 
 		// Quit if it didn't work
 		if ( is_wp_error( $content ) ) {
-			wc_add_notice( __( 'Problem connecting to server at ', 'woocommerce-gateway-inspire' ) . GATEWAY_URL . ' ( ' . $content->get_error_message() . ' )', $notice_type = 'error' );
+			wc_add_notice( __( 'Problem connecting to server at ', 'woocommerce-payment-gateway' ) . WC_INSPIRE_GATEWAY_URL . ' ( ' . $content->get_error_message() . ' )', $notice_type = 'error' );
 			return null;
 		}
 
@@ -784,7 +766,6 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 
 		// Return response array
 		return $data;
-
 	}
 
 	/**
@@ -804,7 +785,13 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 
 		self::update_customer_vault_ids_removing_empty_vault_ids( $user->ID );
 
-		if ( $this->get_post( 'delete' ) != null ) {
+		$is_manage_request = ( null !== $this->get_post( 'delete' ) || null !== $this->get_post( 'update' ) );
+
+		if ( $is_manage_request && ! wp_verify_nonce( $this->get_post( 'inspire_payment_method_nonce' ), 'inspire_manage_payment_method' ) ) {
+
+			wc_add_notice( __( 'Your request could not be verified. Please refresh the page and try again.', 'woocommerce-payment-gateway' ), 'error' );
+
+		} elseif ( $this->get_post( 'delete' ) != null ) {
 
 			$method_to_delete = $this->get_post( 'delete' );
 			$response         = $this->delete_payment_method( $method_to_delete );
@@ -817,21 +804,21 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 			if ( empty( $ccnumber ) || ! ctype_digit( $ccnumber ) ) {
 
 				global $woocommerce;
-				wc_add_notice( __( 'Card number is invalid.', 'woocommerce-gateway-inspire' ), $notice_type = 'error' );
+				wc_add_notice( __( 'Card number is invalid.', 'woocommerce-payment-gateway' ), $notice_type = 'error' );
 
 			} else {
 
-				$ccexp       = $this->get_post( 'edit-cc-exp-' . $method_to_update );
-				$expmonth    = substr( $ccexp, 0, 2 );
-				$expyear     = substr( $ccexp, -2 );
-				$current_year = substr( date( 'Y' ), -2 );
+				$ccexp        = $this->get_post( 'edit-cc-exp-' . $method_to_update );
+				$expmonth     = substr( $ccexp, 0, 2 );
+				$expyear      = substr( $ccexp, -2 );
+				$current_year = substr( gmdate( 'Y' ), -2 );
 
 				if ( empty( $ccexp ) || ! ctype_digit( str_replace( '/', '', $ccexp ) ) ||
 					$expmonth > 12 || $expmonth < 1 ||
 					$expyear < $current_year || $expyear > $current_year + 20 ) {
 
 					global $woocommerce;
-					wc_add_notice( __( 'Card expiration date is invalid', 'woocommerce-gateway-inspire' ), $notice_type = 'error' );
+					wc_add_notice( __( 'Card expiration date is invalid', 'woocommerce-payment-gateway' ), $notice_type = 'error' );
 
 				} else {
 
@@ -843,8 +830,8 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 
 		?>
 
-		<h2><?php echo __( 'Saved Payment Methods', 'woocommerce-gateway-inspire' ); ?></h2>
-		<p><?php echo __( 'This information is stored to save time at the checkout and to pay for subscriptions.', 'woocommerce-gateway-inspire' ); ?></p>
+		<h2><?php esc_html_e( 'Saved Payment Methods', 'woocommerce-payment-gateway' ); ?></h2>
+		<p><?php esc_html_e( 'This information is stored to save time at the checkout and to pay for subscriptions.', 'woocommerce-payment-gateway' ); ?></p>
 
 		<?php
 		$i              = 0;
@@ -861,39 +848,42 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 
 			<header class="title">
 
-			<h3><?php echo __( 'Payment Method', 'woocommerce-gateway-inspire' ); ?> <?php echo $i + 1; ?></h3>
+			<h3><?php esc_html_e( 'Payment Method', 'woocommerce-payment-gateway' ); ?> <?php echo esc_html( $i + 1 ); ?></h3>
 			<p>
 
-				<button style="float:right" class="button" id="unlock-delete-button-<?php echo $i; ?>"><?php _e( 'Delete', 'woocommerce-gateway-inspire' ); ?></button>
+				<button style="float:right" class="button" id="unlock-delete-button-<?php echo esc_attr( $i ); ?>"><?php esc_html_e( 'Delete', 'woocommerce-payment-gateway' ); ?></button>
 
-				<button style="float:right; display:none" class="button" id="cancel-delete-button-<?php echo $i; ?>"><?php _e( 'No', 'woocommerce-gateway-inspire' ); ?></button>
-				<form action="<?php echo get_permalink( wc_get_page_id( 'myaccount' ) ); ?>" method="post" style="float:right" >
-					<input type="submit" value="<?php _e( 'Yes', 'woocommerce-gateway-inspire' ); ?>" class="button alt" id="delete-button-<?php echo $i; ?>" style="display:none">
-					<input type="hidden" name="delete" value="<?php echo $i; ?>">
+				<button style="float:right; display:none" class="button" id="cancel-delete-button-<?php echo esc_attr( $i ); ?>"><?php esc_html_e( 'No', 'woocommerce-payment-gateway' ); ?></button>
+				<form action="<?php echo esc_url( get_permalink( wc_get_page_id( 'myaccount' ) ) ); ?>" method="post" style="float:right" >
+					<?php wp_nonce_field( 'inspire_manage_payment_method', 'inspire_payment_method_nonce' ); ?>
+					<input type="submit" value="<?php esc_attr_e( 'Yes', 'woocommerce-payment-gateway' ); ?>" class="button alt" id="delete-button-<?php echo esc_attr( $i ); ?>" style="display:none">
+					<input type="hidden" name="delete" value="<?php echo esc_attr( $i ); ?>">
 				</form>
-				<span id="delete-confirm-msg-<?php echo $i; ?>" style="float:left; display:none"><?php echo __( 'Are you sure? (Subscriptions purchased with this card will be canceled.)', 'woocommerce-gateway-inspire' ); ?>&nbsp;</span>
+				<span id="delete-confirm-msg-<?php echo esc_attr( $i ); ?>" style="float:left; display:none"><?php esc_html_e( 'Are you sure? (Subscriptions renewing with this card will need a new payment method.)', 'woocommerce-payment-gateway' ); ?>&nbsp;</span>
 
-				<button style="float:right" class="button" id="edit-button-<?php echo $i; ?>" ><?php _e( 'Edit', 'woocommerce-gateway-inspire' ); ?></button>
-				<button style="float:right; display:none" class="button" id="cancel-button-<?php echo $i; ?>" ><?php _e( 'Cancel', 'woocommerce-gateway-inspire' ); ?></button>
+				<button style="float:right" class="button" id="edit-button-<?php echo esc_attr( $i ); ?>" ><?php esc_html_e( 'Edit', 'woocommerce-payment-gateway' ); ?></button>
+				<button style="float:right; display:none" class="button" id="cancel-button-<?php echo esc_attr( $i ); ?>" ><?php esc_html_e( 'Cancel', 'woocommerce-payment-gateway' ); ?></button>
 
-				<form action="<?php echo get_permalink( wc_get_page_id( 'myaccount' ) ); ?>" method="post" >
+				<form action="<?php echo esc_url( get_permalink( wc_get_page_id( 'myaccount' ) ) ); ?>" method="post" >
 
-					<input type="submit" value="<?php _e( 'Save', 'woocommerce-gateway-inspire' ); ?>" class="button alt" id="save-button-<?php echo $i; ?>" style="float:right; display:none" >
+					<?php wp_nonce_field( 'inspire_manage_payment_method', 'inspire_payment_method_nonce' ); ?>
 
-					<span style="float:left"><?php echo __( 'Credit card:', 'woocommerce-gateway-inspire' ); ?>&nbsp;</span>
-					<input type="text" style="display:none" id="edit-cc-number-<?php echo $i; ?>" name="edit-cc-number-<?php echo $i; ?>" maxlength="16" />
-					<span id="cc-number-<?php echo $i; ?>">
-						<?php echo ( $method_to_update === $i && 1 == $response['response'] ) ? ( '<b>' . $ccnumber . '</b>' ) : $current_method->cc_number; ?>
+					<input type="submit" value="<?php esc_attr_e( 'Save', 'woocommerce-payment-gateway' ); ?>" class="button alt" id="save-button-<?php echo esc_attr( $i ); ?>" style="float:right; display:none" >
+
+					<span style="float:left"><?php esc_html_e( 'Credit card:', 'woocommerce-payment-gateway' ); ?>&nbsp;</span>
+					<input type="text" style="display:none" id="edit-cc-number-<?php echo esc_attr( $i ); ?>" name="edit-cc-number-<?php echo esc_attr( $i ); ?>" maxlength="16" />
+					<span id="cc-number-<?php echo esc_attr( $i ); ?>">
+						<?php echo wp_kses( ( $method_to_update === $i && 1 == $response['response'] ) ? ( '<b>' . $ccnumber . '</b>' ) : $current_method->cc_number, array( 'b' => array() ) ); ?>
 					</span>
 					<br />
 
-					<span style="float:left"><?php __( 'Expiration:', 'woocommerce-gateway-inspire' ); ?>&nbsp;</span>
-					<input type="text" style="float:left; display:none" id="edit-cc-exp-<?php echo $i; ?>" name="edit-cc-exp-<?php echo $i; ?>" maxlength="5" value="MM/YY" />
-					<span id="cc-exp-<?php echo $i; ?>">
-					<?php echo ( $method_to_update === $i && 1 == $response['response'] ) ? ( '<b>' . $ccexp . '</b>' ) : substr( $current_method->cc_exp, 0, 2 ) . '/' . substr( $current_method->cc_exp, -2 ); ?>
+					<span style="float:left"><?php __( 'Expiration:', 'woocommerce-payment-gateway' ); ?>&nbsp;</span>
+					<input type="text" style="float:left; display:none" id="edit-cc-exp-<?php echo esc_attr( $i ); ?>" name="edit-cc-exp-<?php echo esc_attr( $i ); ?>" maxlength="5" value="MM/YY" />
+					<span id="cc-exp-<?php echo esc_attr( $i ); ?>">
+					<?php echo wp_kses( ( $method_to_update === $i && 1 == $response['response'] ) ? ( '<b>' . $ccexp . '</b>' ) : substr( $current_method->cc_exp, 0, 2 ) . '/' . substr( $current_method->cc_exp, -2 ), array( 'b' => array() ) ); ?>
 					</span>
 
-					<input type="hidden" name="update" value="<?php echo $i; ?>">
+					<input type="hidden" name="update" value="<?php echo esc_attr( $i ); ?>">
 
 				</form>
 
@@ -905,7 +895,6 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 			$current_method = $this->get_payment_method( ++$i );
 
 		}
-
 	}
 
 	/**
@@ -914,7 +903,7 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 	 * @param $order
 	 */
 	function receipt_page( $order ) {
-		echo '<p>' . __( 'Thank you for your order.', 'woocommerce-gateway-inspire' ) . '</p>';
+		echo '<p>' . esc_html__( 'Thank you for your order.', 'woocommerce-payment-gateway' ) . '</p>';
 	}
 
 	/**
@@ -964,11 +953,10 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 				$customer_vault_ids[ $payment_method ] = $new_customer_vault_id;
 				update_user_meta( $user->ID, 'customer_vault_ids', $customer_vault_ids );
 			}
-			wc_add_notice( __( 'Successfully updated your information!', 'woocommerce-gateway-inspire' ), $notice_type = 'success' );
+			wc_add_notice( __( 'Successfully updated your information!', 'woocommerce-payment-gateway' ), $notice_type = 'success' );
 		} else {
-			wc_add_notice( __( 'Sorry, there was an error: ', 'woocommerce-gateway-inspire' ) . $response['responsetext'], $notice_type = 'error' );
+			wc_add_notice( __( 'Sorry, there was an error: ', 'woocommerce-payment-gateway' ) . $response['responsetext'], $notice_type = 'error' );
 		}
-
 	}
 
 	/**
@@ -994,7 +982,7 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 			);
 			$response        = $this->post_and_get_response( $inspire_request );
 			if ( 1 != $response['response'] ) {
-				wc_add_notice( __( 'Sorry, there was an error: ', 'woocommerce-gateway-inspire' ) . $response['responsetext'], $notice_type = 'error' );
+				wc_add_notice( __( 'Sorry, there was an error: ', 'woocommerce-payment-gateway' ) . $response['responsetext'], $notice_type = 'error' );
 				return;
 			}
 		}
@@ -1002,29 +990,20 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 		$last_method = count( $customer_vault_ids ) - 1;
 
 		// Update subscription references
-		if ( class_exists( 'WC_Subscriptions_Manager' ) ) {
-			foreach ( (array) ( wcs_get_users_subscriptions( $user->ID ) ) as $subscription ) {
+		if ( function_exists( 'wcs_get_users_subscriptions' ) ) {
+			foreach ( wcs_get_users_subscriptions( $user->ID ) as $subscription ) {
+				if ( $this->id !== $subscription->get_payment_method() ) {
+					continue;
+				}
 
-				$subscription_payment_method = get_post_meta( wcs_get_objects_property( $subscription, 'parent_id' ), 'payment_method_number', true );
-				$subscription_id             = version_compare( WC_VERSION, '3.0.0', '<' ) ? $subscription->id : $subscription->get_id();
-				$subscription_status         = version_compare( WC_VERSION, '3.0.0', '<' ) ? $subscription->status : $subscription->get_status();
+				$subscription_payment_method = self::get_subscription_payment_method_number( $subscription );
 
-				// Cancel subscriptions that were purchased with the deleted method
-				if ( $subscription_payment_method == $payment_method ) {
-					if ( version_compare( WC_VERSION, '3.0.0', '<' ) ) {
-						delete_post_meta( $subscription_id, 'payment_method_number' );
-					} else {
-						$subscription->delete_meta_data( 'payment_method_number' );
-						$subscription->save();
-					}
-					WC_Subscriptions_Manager::cancel_subscription( $user->ID, WC_Subscriptions_Manager::get_subscription_key( $subscription_id ) );
-				} elseif ( $subscription_payment_method == $last_method && 'cancelled' != $subscription_status ) {
-					if ( version_compare( WC_VERSION, '3.0.0', '<' ) ) {
-						update_post_meta( $subscription_id, 'payment_method_number', $payment_method );
-					} else {
-						$subscription->update_meta_data( 'payment_method_number', $payment_method );
-						$subscription->save();
-					}
+				if ( (string) $subscription_payment_method === (string) $payment_method ) {
+					$subscription->update_meta_data( 'payment_method_number', -1 );
+					$subscription->save();
+				} elseif ( (string) $subscription_payment_method === (string) $last_method ) {
+					$subscription->update_meta_data( 'payment_method_number', $payment_method );
+					$subscription->save();
 				}
 			}
 		}
@@ -1036,8 +1015,23 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 		unset( $customer_vault_ids[ $last_method ] );
 		update_user_meta( $user->ID, 'customer_vault_ids', $customer_vault_ids );
 
-		wc_add_notice( __( 'Successfully deleted your information!', 'woocommerce-gateway-inspire' ), $notice_type = 'success' );
+		wc_add_notice( __( 'Successfully deleted your information!', 'woocommerce-payment-gateway' ), $notice_type = 'success' );
+	}
 
+	/**
+	 * Get the stored card index a subscription renews with.
+	 *
+	 * @param WC_Subscription $subscription Subscription.
+	 *
+	 * @return string
+	 */
+	public static function get_subscription_payment_method_number( $subscription ) {
+		$payment_method_number = (string) $subscription->get_meta( 'payment_method_number', true );
+		if ( '' !== $payment_method_number ) {
+			return $payment_method_number;
+		}
+		$parent_order = $subscription->get_parent();
+		return $parent_order ? (string) $parent_order->get_meta( 'payment_method_number', true ) : '';
 	}
 
 	/**
@@ -1058,9 +1052,11 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 	 * @return string|null
 	 */
 	protected function get_post( $name ) {
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Callers verify a nonce first (WooCommerce checkout nonce, or the My Account management nonce in add_payment_method_options()).
 		if ( isset( $_POST[ $name ] ) ) {
-			return $_POST[ $name ];
+			return sanitize_text_field( wp_unslash( $_POST[ $name ] ) );
 		}
+		// phpcs:enable WordPress.Security.NonceVerification.Missing
 		return null;
 	}
 
@@ -1073,11 +1069,10 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 
 		$valid_chars = array( 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o', 'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O', 'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9' );
 		$key         = '';
-		for ( $i = 0; $i < 36; $i ++ ) {
-			$key .= $valid_chars[ mt_rand( 0, 61 ) ];
+		for ( $i = 0; $i < 36; $i++ ) {
+			$key .= $valid_chars[ wp_rand( 0, 61 ) ];
 		}
 		return $key;
-
 	}
 
 	/**
@@ -1088,7 +1083,7 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 	 * @param int   $user_id User ID
 	 * @param array $customer_vault_ids Original array containing Vault IDs.
 	 */
-	static public function update_customer_vault_ids_removing_empty_vault_ids( $user_id ) {
+	public static function update_customer_vault_ids_removing_empty_vault_ids( $user_id ) {
 		
 		// Get 'customer_vault_ids' meta saved for this user.
 		$customer_vault_ids = get_user_meta( $user_id, 'customer_vault_ids', true );
@@ -1103,22 +1098,23 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 				// $payment_method_number_backup = array( 'order_id', 'customer_vault_id' );
 				$payment_method_number_backup = array();
 
-				// If Subscription plugin is installed
-				if ( class_exists( 'WC_Subscriptions_Manager' ) ) {
-
-					// Get the saved customer vault id for each order and save it to the $payment_method_number_backup array
-					foreach ( (array) ( WC_Subscriptions_Manager::get_users_subscriptions( $user_id ) ) as $subscription ) {
-						
-						$order_id = $subscription['order_id'];
-
-						// Get saved 'payment_method_number' meta
-						$payment_method_number = get_post_meta( $order_id, 'payment_method_number', true );
-
-						$payment_method_number_backup[ $order_id ] = $customer_vault_ids[ $payment_method_number ];
+				$parent_orders = array();
+				if ( function_exists( 'wcs_get_users_subscriptions' ) ) {
+					foreach ( wcs_get_users_subscriptions( $user_id ) as $subscription ) {
+						$parent_order = $subscription->get_parent();
+						if ( $parent_order && 'inspire' === $subscription->get_payment_method() && '' !== (string) $parent_order->get_meta( 'payment_method_number', true ) ) {
+							$parent_orders[ $parent_order->get_id() ] = $parent_order;
+						}
 					}
-
 				}
 
+				// Get the saved customer vault id for each order and save it to the $payment_method_number_backup array
+				foreach ( $parent_orders as $order_id => $parent_order ) {
+					$payment_method_number                     = $parent_order->get_meta( 'payment_method_number', true );
+					$payment_method_number_backup[ $order_id ] = $customer_vault_ids[ $payment_method_number ] ?? '';
+				}
+
+				$delete_those_keys = array();
 				foreach ( $customer_vault_ids as $key => $value ) {
 					if ( empty( $value ) ) {
 						$delete_those_keys[] = $key;
@@ -1132,41 +1128,19 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 				update_user_meta( $user_id, 'customer_vault_ids', $customer_vault_ids );
 
 				// Update subscriptions to reference the new records
-				if ( class_exists( 'WC_Subscriptions_Manager' ) ) {
+				foreach ( $parent_orders as $order_id => $parent_order ) {
 
-					foreach ( (array) ( WC_Subscriptions_Manager::get_users_subscriptions( $user_id ) ) as $subscription ) {
-						
-						$order_id = $subscription['order_id'];
-
-						$payment_method_number = get_post_meta( $order_id, 'payment_method_number', true );
-
-						// Check if order has a payment method number associated with it.
-						if ( false !== $payment_method_number ) {
-
-							// Get the correct payment method number, based on information stored in $payment_method_number_backup.
-							$vault_id = $payment_method_number_backup[ $order_id ];
-
-							// If previous payment method was using an empty vault id, set as payment method the first card.
-							$vault_id_index = 0;
-							if ( '' !== $vault_id ) {
-								$vault_id_index = array_search( $vault_id, $customer_vault_ids );
-							}
-
-							if ( version_compare( WC_VERSION, '3.0.0', '<' ) ) {
-								update_post_meta( $order_id, 'payment_method_number', $vault_id_index );
-							} else {
-								$order = new WC_Order( $subscription['order_id'] );
-								$order->update_meta_data( 'payment_method_number', $vault_id_index );
-								$order->save();
-							}
-							
-						}
-
+					// If previous payment method was using an empty vault id, set as payment method the first card.
+					$vault_id       = $payment_method_number_backup[ $order_id ];
+					$vault_id_index = 0;
+					if ( '' !== $vault_id ) {
+						$vault_id_index = array_search( $vault_id, $customer_vault_ids );
 					}
 
+					$parent_order->update_meta_data( 'payment_method_number', $vault_id_index );
+					$parent_order->save();
 				}
 			}
 		}
 	}
-
 }

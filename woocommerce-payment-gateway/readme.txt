@@ -1,12 +1,12 @@
-=== WooCommerce Payment Gateway - Inspire ===
+=== Inspire Commerce Gateway for WooCommerce ===
 Contributors: innerfire, shulmang
 Donate link: http://www.inspirecommerce.com/woocommerce/
-Tags: WooCommerce, Payment, Gateway, Credit Cards, Shopping Cart, Inspire, Inspire Commerce, Extension, Subscriptions, Recurring Billing, Membership
+Tags: payment, gateway, credit cards, subscriptions, recurring billing
 Requires at least: 4.7
-Tested up to: 6.6.2
-Requires PHP: 5.6
-Requires WooCommerce: 3.0
-Stable tag: 2.1.30
+Tested up to: 7.1
+Requires PHP: 7.4
+Requires WooCommerce: 8.0
+Stable tag: 2.2.3
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -37,6 +37,19 @@ At this time, because of the complexity of international credit card processing,
 * __Mobile Payments__ - Easily accept credit cards on the go, at trade shows, in store, or at festivals year round.  All processing data is synchronized for consolidated reporting and accounting.
 
 __Note: This extension requires an SSL Certificate to be installed on your site to ensure your customer’s credit card details are safe.__
+
+== External services ==
+
+This plugin connects to the Inspire Commerce payment gateway (also referred to as Inspire Gateway) to process credit card payments and to store, update, and delete saved payment methods (the Inspire Commerce Customer Vault). An active Inspire Commerce merchant account is required to use the plugin.
+
+Data is sent to the following Inspire Commerce endpoints:
+
+* https://secure.inspiregateway.net/api/transact.php — used to authorize and capture payments and to issue refunds. When a customer places an order (at checkout, or when a subscription renews), the plugin sends the order amount and currency, the customer's billing details (name, address, email, phone) and either the card details entered at checkout (card number, expiry, CVV) or a reference to a previously stored card.
+* https://secure.inspiregateway.net/api/query.php — used to look up and manage stored payment methods. The plugin sends the merchant API credentials and a stored-card reference when a logged-in customer views, edits, or deletes a saved card on the My Account page, and when an order is paid with a stored card.
+
+No data is sent unless the store owner has entered Inspire Commerce API credentials in the gateway settings and a customer performs one of the actions above.
+
+This service is provided by Inspire Commerce. Information on how Inspire Commerce handles cardholder data, its security practices, and its PCI compliance is available at: https://value.io/account-safety.html
 
 == Installation ==
 
@@ -92,6 +105,42 @@ For security purposes, this plugin requires an active SSL connection via a secur
 Yes.  It works as long as the card vault functionality is activated in the gateway, and is turned on inside the WooCommerce payment gateways settings for Inspire Commerce.
 
 == Changelog ==
+
+= 2.2.3 =
+* Declare HPOS Compatibility
+* Tested WooCommerce up to version 11.1.2
+
+= 2.2.2 =
+* Bumped supported WordPress version to 7.1
+* Tested WooCommerce up to version 11.0.1
+
+= 2.2.1 =
+* Update the plugin's name
+* Tested WooCommerce up to version 10.9.4
+
+= 2.2.0 =
+* Update the plugin's name
+* Tested WooCommerce up to version 10.2.2
+
+= 2.1.35 =
+* Bumped supported WordPress version to 6.8.2
+* Tested WooCommerce up to version 10.0.4
+
+= 2.1.34 =
+* Bumped supported WordPress version to 6.8.1
+* Tested WooCommerce up to version 9.8.5
+
+= 2.1.33 =
+* Bumped supported WordPress version to 6.7.2
+* Tested WooCommerce up to version 9.7.1
+
+= 2.1.32 =
+* Bumped supported WordPress version to 6.7.1
+* Tested WooCommerce up to version 9.6.1
+
+= 2.1.31 =
+* Bumped supported WordPress version to 6.7
+* Tested WooCommerce up to version 9.4.2
 
 = 2.1.30 =
 * Bumped supported WordPress version to 6.6.2
