@@ -3,7 +3,7 @@
  * Plugin Name: Inspire Commerce Gateway for WooCommerce
  * Plugin URI: http://www.inspirecommerce.com/woocommerce/
  * Description: Accept all major credit cards directly on your WooCommerce site in a seamless and secure checkout environment with Inspire Commerce.
- * Version: 2.2.3
+ * Version: 2.3.0
  * Author: innerfire
  * Author URI: http://www.inspirecommerce.com/
  * License: GPLv2 or later
@@ -13,7 +13,7 @@
  * Requires Plugins: woocommerce
  *
  * WC requires at least: 8.0
- * WC tested up to: 11.0.1
+ * WC tested up to: 11.3.1
  *
  * @package WordPress
  * @author  innerfire
@@ -33,7 +33,7 @@ class WC_Inspire {
 	 * Constructor
 	 */
 	public function __construct() {
-		define( 'WC_INSPIRE_VERSION', '2.2.3' );
+		define( 'WC_INSPIRE_VERSION', '2.3.0' );
 		define( 'WC_INSPIRE_TEMPLATE_PATH', untrailingslashit( plugin_dir_path( __FILE__ ) ) . '/templates/' );
 		define( 'WC_INSPIRE_PLUGIN_URL', untrailingslashit( plugins_url( basename( plugin_dir_path( __FILE__ ) ), basename( __FILE__ ) ) ) );
 		define( 'WC_INSPIRE_PLUGIN_DIR', plugins_url( basename( plugin_dir_path( __FILE__ ) ), basename( __FILE__ ) ) . '/' );
@@ -44,6 +44,7 @@ class WC_Inspire {
 		// Actions
 		add_filter( 'plugin_action_links_' . plugin_basename( __FILE__ ), array( $this, 'plugin_action_links' ) );
 		add_action( 'before_woocommerce_init', array( __CLASS__, 'declare_hpos_compatibility' ) );
+		add_action( 'woocommerce_blocks_payment_method_type_registration', array( __CLASS__, 'register_blocks_payment_method' ) );
 		add_action( 'plugins_loaded', array( $this, 'init' ), 0 );
 		add_filter( 'woocommerce_payment_gateways', array( $this, 'register_gateway' ) );
 		add_action( 'wp_enqueue_scripts', array( $this, 'add_inspire_scripts' ) );
@@ -52,14 +53,31 @@ class WC_Inspire {
 	}
 
 	/**
-	 * Declare compatibility with WooCommerce High-Performance Order Storage.
+	 * Declare compatibility with WooCommerce HPOS and the Cart and Checkout blocks.
 	 *
 	 * @return void
 	 */
 	public static function declare_hpos_compatibility() {
 		if ( class_exists( \Automattic\WooCommerce\Utilities\FeaturesUtil::class ) ) {
 			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'custom_order_tables', __FILE__, true );
+			\Automattic\WooCommerce\Utilities\FeaturesUtil::declare_compatibility( 'cart_checkout_blocks', __FILE__, true );
 		}
+	}
+
+	/**
+	 * Register the Inspire payment method with the Cart and Checkout blocks.
+	 *
+	 * @param \Automattic\WooCommerce\Blocks\Payments\PaymentMethodRegistry $registry Payment method registry.
+	 *
+	 * @return void
+	 */
+	public static function register_blocks_payment_method( $registry ) {
+		if ( ! class_exists( 'Automattic\WooCommerce\Blocks\Payments\Integrations\AbstractPaymentMethodType' ) ) {
+			return;
+		}
+
+		include_once 'includes/class-wc-gateway-inspire-blocks.php';
+		$registry->register( new WC_Gateway_Inspire_Blocks() );
 	}
 
 	/**
@@ -140,7 +158,7 @@ class WC_Inspire {
 
 		wp_enqueue_script( 'check_cvv', WC_INSPIRE_PLUGIN_DIR . 'js/check_cvv.js', array( 'jquery' ), WC_INSPIRE_VERSION, true );
 
-		if ( is_checkout() || is_add_payment_method_page() ) {
+		if ( ( is_checkout() && ! ( has_block( 'woocommerce/checkout' ) && ! is_wc_endpoint_url() ) ) || is_add_payment_method_page() ) {
 			wp_enqueue_style( 'inspire-checkout', WC_INSPIRE_PLUGIN_DIR . 'css/inspire-checkout.css', array(), WC_INSPIRE_VERSION );
 		}
 

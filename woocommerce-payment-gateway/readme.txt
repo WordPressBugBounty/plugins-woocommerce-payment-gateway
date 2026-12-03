@@ -6,7 +6,7 @@ Requires at least: 4.7
 Tested up to: 7.1
 Requires PHP: 7.4
 Requires WooCommerce: 8.0
-Stable tag: 2.2.3
+Stable tag: 2.3.0
 License: GPLv2 or later
 License URI: http://www.gnu.org/licenses/gpl-2.0.html
 
@@ -105,6 +105,10 @@ For security purposes, this plugin requires an active SSL connection via a secur
 Yes.  It works as long as the card vault functionality is activated in the gateway, and is turned on inside the WooCommerce payment gateways settings for Inspire Commerce.
 
 == Changelog ==
+
+= 2.3.0 =
+* Add Cart and Checkout block support
+* Tested WooCommerce up to version 11.3.1
 
 = 2.2.3 =
 * Declare HPOS Compatibility

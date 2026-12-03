@@ -492,7 +492,7 @@ class WC_Gateway_Inspire extends WC_Payment_Gateway {
 
 		}
 
-		return array();
+		return array( 'result' => 'failure' );
 	}
 
 

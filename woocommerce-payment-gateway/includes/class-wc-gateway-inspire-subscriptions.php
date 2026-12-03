@@ -187,7 +187,7 @@ class WC_Gateway_Inspire_Subscriptions extends WC_Gateway_Inspire {
 
 		}
 
-		return array();
+		return array( 'result' => 'failure' );
 	}
 
 	/**

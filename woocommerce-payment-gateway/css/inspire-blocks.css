@@ -1,0 +1,21 @@
+.wc-block-components-form #inspire-new-info {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+}
+
+.wc-block-components-form #inspire-new-info > * {
+	flex: 1 0 100%;
+}
+
+.wc-block-components-form #inspire-new-info .is-small {
+	flex: 0 1 calc(50% - 6px);
+}
+
+.wc-block-components-form #inspire-new-info .wc-block-components-checkbox {
+	margin-top: 16px;
+}
+
+.wc-block-components-form #inspire-stored-info {
+	padding-left: 32px;
+}
